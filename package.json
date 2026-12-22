@@ -82,7 +82,7 @@
     "ts-jest": "^29.4.15",
     "tsdown": "0.21.10",
     "tsx": "4.22.3",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   },
   "overrides": {
     "minimatch": "^11.0.19",
