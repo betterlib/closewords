@@ -85,7 +85,7 @@
     "typescript": "6.0.3"
   },
   "overrides": {
-    "minimatch": "^11.0.19",
+    "minimatch": "^11.0.31",
     "glob": "^15.0.9"
   }
 }
