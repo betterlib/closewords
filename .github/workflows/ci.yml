@@ -43,3 +43,38 @@ jobs:
       # Also builds the dictionary and dist/.
       - run: npm test
       - run: npm run test:package
+
+  # The dev tools need Node.js 22, so the package is built and installed on 24 and only run on the older versions that `engines.node` allows.
+  compat:
+    name: compat (Node.js ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['14.18.0', 16, 18, 20]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dict
+          key: dict-${{ hashFiles('scripts/build-dict.mjs') }}
+          enableCrossOsArchive: true
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:package -- "$RUNNER_TEMP/consumer"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
+      - name: Run the installed package
+        working-directory: ${{ runner.temp }}/consumer
+        run: |
+          node --version
+          test "$(node esm.mjs)" = ok
+          test "$(node cjs.cjs)" = ok
