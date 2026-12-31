@@ -1,0 +1,5 @@
+rules:
+  cache-poisoning:
+    ignore:
+      # Publishes nothing. publish.yml builds without a cache.
+      - ci.yml

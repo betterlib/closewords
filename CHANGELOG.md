@@ -2,6 +2,40 @@
 
 日本語の変更履歴は [CHANGELOG-ja.md](CHANGELOG-ja.md) を参照してください。
 
+## [4.0.0]
+
+### Breaking changes
+
+- Renamed `closeWords` to `closewords`, and the type `CloseWordsResult` to `ClosewordsResult`.
+- Replaced the third argument `raw` with an options object. Change `closeWords(word, candidates, true)` to `closewords(word, candidates, { scores: true })`. Passing a boolean now rejects with a `TypeError`.
+- Replaced the score formula, so scores differ from 3.x. Review any threshold you apply to them. Now 1 means the same spelling and 0.95 means the same pronunciation. See the README for the formula.
+- The license changed from ISC to MIT.
+- Removed the `AlphabeticString` type. `pronounce` is now a `string`.
+
+### Added
+
+- `threshold` and `limit` options.
+- `pronounce` accepts kana as well as romaji.
+
+### Changed
+
+- `engines.node` now states the supported versions, Node.js 14.18 or later.
+- Replaced kuromoji and its IPADIC dictionary with readings generated from SudachiDict, which covers newer words and proper nouns such as 令和.
+- A word with several common readings, such as 明日 (あす, あした), is compared by whichever reading is closest.
+- The dictionary is loaded only when a word containing kanji needs a reading.
+- Width, letter case, and ways of writing long vowels no longer lower the score.
+
+### Fixed
+
+- Comparing different words from ESM threw `levenshtein.get is not a function`.
+- Scripts with nothing else to do exited before `closeWords` returned a result.
+- Different words could score 1 and tie with an exact match.
+- `pronounce` was altered before the comparison, for example from `color` to `koor`.
+
+## [3.1.2]
+
+Updated dependencies to fix known vulnerabilities.
+
 ## [3.1.1]
 
 Fix dependencies.

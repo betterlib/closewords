@@ -1,11 +1,8 @@
 # closewords
 
-A library for finding the most similar word from a list of words, supporting Japanese (including kanji).
+**English** | [日本語](README-ja.md)
 
-> [!Note]  
-> It may be a little slow because it uses morphological analysis. By adopting `worker_threads`, the processing speed is slightly improved compared to the standard.
-
-日本語のドキュメントは [README-ja.md](README-ja.md) を参照してください。
+Finds the closest word in a list by comparing both spelling and Japanese pronunciation, including kanji.
 
 ## Installation
 
@@ -13,47 +10,71 @@ A library for finding the most similar word from a list of words, supporting Jap
 npm install closewords
 ```
 
+Requires Node.js 14.18 or later.
+
 ## Usage
 
-### `closeWords(word, candidates, raw?)`
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `word` | `string \| { word: string; pronounce?: string }` | — | The reference word or object. |
-| `candidates` | `Array<string \| { word: string; pronounce?: string }>` | — | List of candidate words or objects. |
-| `raw` | `boolean` | `false` | Whether to include similarity scores. |
-
-**Returns:** `Promise<string[]>` when `raw` is `false`, `Promise<Array<{ word: string; score: number }>>` when `raw` is `true`.
-
-The highest score is `1` (perfect match), the lowest is `0`.
-
-The optional `pronounce` field accepts **alphabetic strings only** and is used as a pronunciation hint for morphological analysis.
-
-### Example
-
 ```ts
-import { closeWords } from 'closewords';
+import { closewords } from 'closewords';
 
-const word = '東京';
-const candidates = ['東京', 'とっこう', '東きょう', 'とう京', 'とうきょう', 'とーきょー'];
+const candidates = ['大阪', '東京都', 'とうきょう', 'とっこう'];
 
-const result = await closeWords(word, candidates);
-console.log(result);
-// => [ '東京' ]
+await closewords('東京', candidates);
+// => ['とうきょう']
 
-const resultWithScores = await closeWords(word, candidates, true);
-console.log(resultWithScores);
+await closewords('東京', candidates, { scores: true, threshold: 0.7 });
 // => [
-//   { word: '東京', score: 1 },
-//   { word: 'とう京', score: 0.693... },
-//   ...
+//   { word: 'とうきょう', score: 0.95 },
+//   { word: '東京都', score: 0.7388888888888888 }
 // ]
 ```
 
+### `closewords(word, candidates, options?)`
+
+`word` and each candidate are a string or `{ word, pronounce? }`.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `scores` | `boolean` | `false` | Return every candidate with its score, in descending order. |
+| `threshold` | `number` | `0` | Drop candidates scoring below this value (0 to 1). |
+| `limit` | `number` | `Infinity` | Maximum number of results. |
+
+By default it resolves to the closest words as `string[]`, including ties. With `scores: true` it resolves to `{ word: string; score: number }[]`. If no candidate reaches `threshold`, the array is empty. Invalid arguments reject with a `TypeError`.
+
+## Score
+
+The score is `max(spelling, pronunciation × 0.95)`. Each similarity is `1 - edit distance / length of the longer text`, and swapping two adjacent characters counts as one edit. Spellings are compared character by character, pronunciations as romaji.
+
+| Compared with 東京 | Score | |
+| --- | --- | --- |
+| 東京 | 1 | Same spelling |
+| とうきょう, とーきょー, とう京 | 0.95 | Same pronunciation |
+| 東京都 | 0.74 | |
+| 大阪 | 0.27 | |
+
+Full-width and half-width forms, letter case, and ways of writing long vowels are treated as the same. Homophones such as 橋 and 箸 also score 0.95.
+
+## Specifying the pronunciation
+
+A word with several common readings, such as 明日 (あす, あした), is compared by whichever reading is closest. Rare readings are ignored, and a word missing from the dictionary may be misread. For example, 東きょう is read as ヒガシキョウ, and numbers in digits such as 3月 are not read. Pass `pronounce` in kana or romaji to use your own reading. Kana is more reliable, because romaji such as `tokyo` drops long vowels.
+
+```ts
+await closewords({ word: '東きょう', pronounce: 'とうきょう' }, ['東京', '東京都']);
+// => ['東京']
+```
+
+If two words have the same spelling and both have `pronounce`, only the pronunciations are compared.
+
+## Performance
+
+The dictionary is loaded once, the first time a word containing kanji needs a reading. In our measurement this took about 0.4 seconds and brought the memory usage of the process to about 240 MB. Words without kanji do not load it.
+
+Scoring runs on the calling thread. 10,000 candidates containing kanji took about 1 to 3 seconds, depending on how many readings they have, so run large lists in a worker if blocking is a problem.
+
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for the full version history.
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[ISC License](LICENSE)
+[MIT License](LICENSE). The bundled dictionary is generated from [SudachiDict](https://github.com/WorksApplications/SudachiDict) and is covered by the licenses in [licenses/sudachidict](licenses/sudachidict).

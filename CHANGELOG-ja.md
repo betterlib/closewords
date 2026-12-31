@@ -2,6 +2,40 @@
 
 English changelog: [CHANGELOG.md](CHANGELOG.md)
 
+## [4.0.0]
+
+### 破壊的変更
+
+- `closeWords` を `closewords` に、型 `CloseWordsResult` を `ClosewordsResult` に改名しました。
+- 第3引数の `raw` をオプションのオブジェクトに置き換えました。`closeWords(word, candidates, true)` は `closewords(word, candidates, { scores: true })` に書き換えてください。真偽値を渡すと `TypeError` で reject します。
+- スコアの計算式を変えたため、3.x とは値が異なります。スコアにしきい値を設けている場合は見直してください。1 は表記が同じ、0.95 は読みが同じことを表します。計算式は README を参照してください。
+- ライセンスを ISC から MIT に変更しました。
+- 型 `AlphabeticString` を削除しました。`pronounce` の型は `string` です。
+
+### 追加
+
+- オプション `threshold` と `limit` を追加しました。
+- `pronounce` にローマ字だけでなく、かなも指定できるようにしました。
+
+### 変更
+
+- 対応バージョンの Node.js 14.18 以上を `engines.node` に記載しました。
+- kuromoji と IPADIC 辞書を、SudachiDict から生成した読みの辞書に置き換えました。「令和」のような新しい語や固有名詞も読めます。
+- 「明日」(あす、あした) のように、よく使う読みが複数ある単語では、最も近い読みで比べるようにしました。
+- 漢字を含む単語の読みが必要になるまで、辞書を読み込まないようにしました。
+- 全角と半角、大文字と小文字、長音の書き方の違いでスコアが下がらないようにしました。
+
+### 修正
+
+- ESM から異なる単語を比べると `levenshtein.get is not a function` で失敗する問題を修正しました。
+- ほかに処理がないスクリプトで、`closeWords` が結果を返す前にプロセスが終了する問題を修正しました。
+- 異なる単語のスコアが 1 になり、完全一致と同点になる問題を修正しました。
+- `pronounce` が比較の前に別の綴りに変わる問題を修正しました。たとえば `color` は `koor` になっていました。
+
+## [3.1.2]
+
+依存関係を更新し、既知の脆弱性を修正しました。
+
 ## [3.1.1]
 
 依存関係を修正。
