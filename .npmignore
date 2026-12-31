@@ -1,9 +1,0 @@
-node_modules/
-src/
-tests/
-scripts/
-examples/
-tsconfig.json
-tsdown.config.ts
-jest.config.ts
-*.log

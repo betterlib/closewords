@@ -8,8 +8,8 @@ const { closeWords } = require('closewords');
     const result = await closeWords(word, candidates);
     console.log('Result:', result);
 
-    // raw: true
-    const resultWithScores = await closeWords(word, candidates, true);
+    // scores: true
+    const resultWithScores = await closeWords(word, candidates, { scores: true });
     console.log('Result with score:', resultWithScores);
   } catch (error) {
     console.error('Error:', error);
