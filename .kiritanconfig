@@ -1,8 +1,8 @@
-// README.md と README-ja.md は base/README.base.md から生成する。
+// README と CONTRIBUTING は base/ のファイルから日英を生成する。
 // 直接は編集せず、base を直してから `npm run docs:build` を実行する。
 export default {
   locales: { default: 'en', list: ['en', 'ja'] },
   markdown: { alertBlankLineSpaces: 3 },
-  sources: [{ glob: 'base/README.base.md', strategy: 'inline' }],
+  sources: [{ glob: 'base/*.base.md', strategy: 'inline' }],
   naming: { template: '{base}-{locale}.{ext}' },
 };

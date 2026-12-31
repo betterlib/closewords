@@ -1,5 +1,5 @@
 // 変更履歴から1つのバージョンの節を出力する。節がないか空ならエラーで終わる。
-// Usage: node scripts/changelog-section.mjs <file> <version>
+// Usage: node scripts/release/changelog-section.mjs <file> <version>
 
 import { readFileSync } from 'node:fs';
 
