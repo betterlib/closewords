@@ -6,9 +6,9 @@ English changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ### 破壊的変更
 
-- 第3引数の `raw` をオプションのオブジェクトに置き換えました。`closeWords(word, candidates, true)` は `closeWords(word, candidates, { scores: true })` に書き換えてください。真偽値を渡すと `TypeError` で reject します。
+- `closeWords` を `closewords` に、型 `CloseWordsResult` を `ClosewordsResult` に改名しました。
+- 第3引数の `raw` をオプションのオブジェクトに置き換えました。`closeWords(word, candidates, true)` は `closewords(word, candidates, { scores: true })` に書き換えてください。真偽値を渡すと `TypeError` で reject します。
 - スコアの計算式を変えたため、3.x とは値が異なります。スコアにしきい値を設けている場合は見直してください。1 は表記が同じ、0.95 は読みが同じことを表します。計算式は README を参照してください。
-- Node.js 22 以上が必要になりました。
 - ライセンスを ISC から MIT に変更しました。
 - 型 `AlphabeticString` を削除しました。`pronounce` の型は `string` です。
 
@@ -19,7 +19,9 @@ English changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ### 変更
 
+- 対応バージョンの Node.js 14.18 以上を `engines.node` に記載しました。
 - kuromoji と IPADIC 辞書を、SudachiDict から生成した読みの辞書に置き換えました。「令和」のような新しい語や固有名詞も読めます。
+- 「明日」(あす、あした) のように、よく使う読みが複数ある単語では、最も近い読みで比べるようにしました。
 - 漢字を含む単語の読みが必要になるまで、辞書を読み込まないようにしました。
 - 全角と半角、大文字と小文字、長音の書き方の違いでスコアが下がらないようにしました。
 

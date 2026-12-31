@@ -10,24 +10,26 @@ Finds the closest word in a list by comparing both spelling and Japanese pronunc
 npm install closewords
 ```
 
+Requires Node.js 14.18 or later.
+
 ## Usage
 
 ```ts
-import { closeWords } from 'closewords';
+import { closewords } from 'closewords';
 
 const candidates = ['大阪', '東京都', 'とうきょう', 'とっこう'];
 
-await closeWords('東京', candidates);
+await closewords('東京', candidates);
 // => ['とうきょう']
 
-await closeWords('東京', candidates, { scores: true, threshold: 0.7 });
+await closewords('東京', candidates, { scores: true, threshold: 0.7 });
 // => [
 //   { word: 'とうきょう', score: 0.95 },
 //   { word: '東京都', score: 0.7388888888888888 }
 // ]
 ```
 
-### `closeWords(word, candidates, options?)`
+### `closewords(word, candidates, options?)`
 
 `word` and each candidate are a string or `{ word, pronounce? }`.
 
@@ -54,10 +56,10 @@ Full-width and half-width forms, letter case, and ways of writing long vowels ar
 
 ## Specifying the pronunciation
 
-A word with several readings is always read the same way, and a word missing from the dictionary may be misread. For example, 東きょう is read as ヒガシキョウ. Pass `pronounce` in kana or romaji to use your own reading. Kana is more reliable, because romaji such as `tokyo` drops long vowels.
+A word with several common readings, such as 明日 (あす, あした), is compared by whichever reading is closest. Rare readings are ignored, and a word missing from the dictionary may be misread. For example, 東きょう is read as ヒガシキョウ, and numbers in digits such as 3月 are not read. Pass `pronounce` in kana or romaji to use your own reading. Kana is more reliable, because romaji such as `tokyo` drops long vowels.
 
 ```ts
-await closeWords({ word: '東きょう', pronounce: 'とうきょう' }, ['東京', '東京都']);
+await closewords({ word: '東きょう', pronounce: 'とうきょう' }, ['東京', '東京都']);
 // => ['東京']
 ```
 
@@ -67,7 +69,7 @@ If two words have the same spelling and both have `pronounce`, only the pronunci
 
 The dictionary is loaded once, the first time a word containing kanji needs a reading. In our measurement this took about 0.4 seconds and brought the memory usage of the process to about 240 MB. Words without kanji do not load it.
 
-Scoring runs on the calling thread. 10,000 candidates containing kanji took about 1 second, so run large lists in a worker if blocking is a problem.
+Scoring runs on the calling thread. 10,000 candidates containing kanji took about 1 to 3 seconds, depending on how many readings they have, so run large lists in a worker if blocking is a problem.
 
 ## Changelog
 

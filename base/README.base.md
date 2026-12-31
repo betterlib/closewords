@@ -21,6 +21,14 @@ npm install closewords
 ```
 
 :::kiritan{locale=en}
+Requires Node.js 14.18 or later.
+:::
+
+:::kiritan{locale=ja}
+Node.js 14.18 以上が必要です。
+:::
+
+:::kiritan{locale=en}
 ## Usage
 :::
 
@@ -29,21 +37,21 @@ npm install closewords
 :::
 
 ```ts
-import { closeWords } from 'closewords';
+import { closewords } from 'closewords';
 
 const candidates = ['大阪', '東京都', 'とうきょう', 'とっこう'];
 
-await closeWords('東京', candidates);
+await closewords('東京', candidates);
 // => ['とうきょう']
 
-await closeWords('東京', candidates, { scores: true, threshold: 0.7 });
+await closewords('東京', candidates, { scores: true, threshold: 0.7 });
 // => [
 //   { word: 'とうきょう', score: 0.95 },
 //   { word: '東京都', score: 0.7388888888888888 }
 // ]
 ```
 
-### `closeWords(word, candidates, options?)`
+### `closewords(word, candidates, options?)`
 
 :::kiritan{locale=en}
 `word` and each candidate are a string or `{ word, pronounce? }`.
@@ -102,17 +110,17 @@ Full-width and half-width forms, letter case, and ways of writing long vowels ar
 :::kiritan{locale=en}
 ## Specifying the pronunciation
 
-A word with several readings is always read the same way, and a word missing from the dictionary may be misread. For example, 東きょう is read as ヒガシキョウ. Pass `pronounce` in kana or romaji to use your own reading. Kana is more reliable, because romaji such as `tokyo` drops long vowels.
+A word with several common readings, such as 明日 (あす, あした), is compared by whichever reading is closest. Rare readings are ignored, and a word missing from the dictionary may be misread. For example, 東きょう is read as ヒガシキョウ, and numbers in digits such as 3月 are not read. Pass `pronounce` in kana or romaji to use your own reading. Kana is more reliable, because romaji such as `tokyo` drops long vowels.
 :::
 
 :::kiritan{locale=ja}
 ## 読みを指定する
 
-読みが複数ある単語は、いつも同じ読み方になります。辞書にない単語は読みを間違えることもあり、たとえば「東きょう」は「ヒガシキョウ」と読まれます。別の読みを使うには、`pronounce` をかなかローマ字で指定してください。`tokyo` のようなローマ字では長音が省かれるため、かなのほうが確実です。
+「明日」(あす、あした) のように、よく使う読みが複数ある単語では、最も近い読みで比べます。めったに使わない読みは対象になりません。辞書にない単語は読みを間違えることもあり、たとえば「東きょう」は「ヒガシキョウ」と読まれます。「3月」のような算用数字も読めません。別の読みを使うには、`pronounce` をかなかローマ字で指定してください。`tokyo` のようなローマ字では長音が省かれるため、かなのほうが確実です。
 :::
 
 ```ts
-await closeWords({ word: '東きょう', pronounce: 'とうきょう' }, ['東京', '東京都']);
+await closewords({ word: '東きょう', pronounce: 'とうきょう' }, ['東京', '東京都']);
 // => ['東京']
 ```
 
@@ -129,7 +137,7 @@ If two words have the same spelling and both have `pronounce`, only the pronunci
 
 The dictionary is loaded once, the first time a word containing kanji needs a reading. In our measurement this took about 0.4 seconds and brought the memory usage of the process to about 240 MB. Words without kanji do not load it.
 
-Scoring runs on the calling thread. 10,000 candidates containing kanji took about 1 second, so run large lists in a worker if blocking is a problem.
+Scoring runs on the calling thread. 10,000 candidates containing kanji took about 1 to 3 seconds, depending on how many readings they have, so run large lists in a worker if blocking is a problem.
 :::
 
 :::kiritan{locale=ja}
@@ -137,7 +145,7 @@ Scoring runs on the calling thread. 10,000 candidates containing kanji took abou
 
 辞書は、漢字を含む単語の読みが初めて必要になったときに一度だけ読み込みます。手元の計測では約0.4秒かかり、プロセス全体のメモリ使用量は約 240MB になりました。漢字を含まない単語だけなら読み込みません。
 
-スコアの計算は呼び出し元のスレッドで行います。漢字を含む1万件の候補では約1秒かかりました。その間スレッドが止まると困る場合は、Worker の中で呼び出してください。
+スコアの計算は呼び出し元のスレッドで行います。漢字を含む1万件の候補では、読みの数によって約1〜3秒かかりました。その間スレッドが止まると困る場合は、Worker の中で呼び出してください。
 :::
 
 :::kiritan{locale=en}

@@ -10,24 +10,26 @@
 npm install closewords
 ```
 
+Node.js 14.18 以上が必要です。
+
 ## 使い方
 
 ```ts
-import { closeWords } from 'closewords';
+import { closewords } from 'closewords';
 
 const candidates = ['大阪', '東京都', 'とうきょう', 'とっこう'];
 
-await closeWords('東京', candidates);
+await closewords('東京', candidates);
 // => ['とうきょう']
 
-await closeWords('東京', candidates, { scores: true, threshold: 0.7 });
+await closewords('東京', candidates, { scores: true, threshold: 0.7 });
 // => [
 //   { word: 'とうきょう', score: 0.95 },
 //   { word: '東京都', score: 0.7388888888888888 }
 // ]
 ```
 
-### `closeWords(word, candidates, options?)`
+### `closewords(word, candidates, options?)`
 
 `word` と各候補には、文字列か `{ word, pronounce? }` を渡します。
 
@@ -54,10 +56,10 @@ await closeWords('東京', candidates, { scores: true, threshold: 0.7 });
 
 ## 読みを指定する
 
-読みが複数ある単語は、いつも同じ読み方になります。辞書にない単語は読みを間違えることもあり、たとえば「東きょう」は「ヒガシキョウ」と読まれます。別の読みを使うには、`pronounce` をかなかローマ字で指定してください。`tokyo` のようなローマ字では長音が省かれるため、かなのほうが確実です。
+「明日」(あす、あした) のように、よく使う読みが複数ある単語では、最も近い読みで比べます。めったに使わない読みは対象になりません。辞書にない単語は読みを間違えることもあり、たとえば「東きょう」は「ヒガシキョウ」と読まれます。「3月」のような算用数字も読めません。別の読みを使うには、`pronounce` をかなかローマ字で指定してください。`tokyo` のようなローマ字では長音が省かれるため、かなのほうが確実です。
 
 ```ts
-await closeWords({ word: '東きょう', pronounce: 'とうきょう' }, ['東京', '東京都']);
+await closewords({ word: '東きょう', pronounce: 'とうきょう' }, ['東京', '東京都']);
 // => ['東京']
 ```
 
@@ -67,7 +69,7 @@ await closeWords({ word: '東きょう', pronounce: 'とうきょう' }, ['東�
 
 辞書は、漢字を含む単語の読みが初めて必要になったときに一度だけ読み込みます。手元の計測では約0.4秒かかり、プロセス全体のメモリ使用量は約 240MB になりました。漢字を含まない単語だけなら読み込みません。
 
-スコアの計算は呼び出し元のスレッドで行います。漢字を含む1万件の候補では約1秒かかりました。その間スレッドが止まると困る場合は、Worker の中で呼び出してください。
+スコアの計算は呼び出し元のスレッドで行います。漢字を含む1万件の候補では、読みの数によって約1〜3秒かかりました。その間スレッドが止まると困る場合は、Worker の中で呼び出してください。
 
 ## 変更履歴
 

@@ -6,9 +6,9 @@
 
 ### Breaking changes
 
-- Replaced the third argument `raw` with an options object. Change `closeWords(word, candidates, true)` to `closeWords(word, candidates, { scores: true })`. Passing a boolean now rejects with a `TypeError`.
+- Renamed `closeWords` to `closewords`, and the type `CloseWordsResult` to `ClosewordsResult`.
+- Replaced the third argument `raw` with an options object. Change `closeWords(word, candidates, true)` to `closewords(word, candidates, { scores: true })`. Passing a boolean now rejects with a `TypeError`.
 - Replaced the score formula, so scores differ from 3.x. Review any threshold you apply to them. Now 1 means the same spelling and 0.95 means the same pronunciation. See the README for the formula.
-- Node.js 22 or later is required.
 - The license changed from ISC to MIT.
 - Removed the `AlphabeticString` type. `pronounce` is now a `string`.
 
@@ -19,7 +19,9 @@
 
 ### Changed
 
+- `engines.node` now states the supported versions, Node.js 14.18 or later.
 - Replaced kuromoji and its IPADIC dictionary with readings generated from SudachiDict, which covers newer words and proper nouns such as 令和.
+- A word with several common readings, such as 明日 (あす, あした), is compared by whichever reading is closest.
 - The dictionary is loaded only when a word containing kanji needs a reading.
 - Width, letter case, and ways of writing long vowels no longer lower the score.
 
