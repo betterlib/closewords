@@ -1,32 +1,97 @@
 name: Publish to npm
 
+# Releases the version in package.json. Merge the version bump and its changelog entries into main first, then run this on main.
+# npm trusted publishing is tied to this file name, so renaming the file breaks publishing.
 on:
   workflow_dispatch:
 
-permissions:
-  id-token: write # npm trusted publishing (OIDC)
+concurrency:
+  group: publish
+
+permissions: {}
 
 jobs:
-  publish:
+  # Runs the code of every devDependency, so it gets no permission to publish. Only the packed tarball is handed over.
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
-
-      - run: npm install
-
-      - run: npm run build
-
+          persist-credentials: false
+      # No caches: an entry written by another workflow run could end up in the published package.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Read the version and check its changelog entries
+        id: version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          node scripts/changelog-section.mjs CHANGELOG.md "$VERSION"
+          node scripts/changelog-section.mjs CHANGELOG-ja.md "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run docs:check
       - run: npm test
+      - run: npm run test:package
+      - run: npm pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: closewords-*.tgz
+          if-no-files-found: error
+          retention-days: 7
 
-      - run: npm run test:build
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      # Node.js 24 comes with npm 11, which trusted publishing needs.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - name: Publish
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          # Prereleases such as 4.1.0-beta.0 go to the "beta" tag instead of "latest".
+          case "$VERSION" in
+            *-*) TAG="${VERSION#*-}"; TAG="${TAG%%.*}" ;;
+            *) TAG=latest ;;
+          esac
+          npm publish "./closewords-$VERSION.tgz" --provenance --access public --tag "$TAG"
 
-      # Trusted publishing (OIDC) needs npm 11.5.1 or later
-      - run: npm install -g npm@11
-
-      - run: npm publish --provenance
+  # Separate from publish, so that a failure here can be re-run without publishing again.
+  github-release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the tag and the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          node scripts/changelog-section.mjs CHANGELOG.md "$VERSION" > "$RUNNER_TEMP/notes.md"
+          case "$VERSION" in
+            *-*) PRERELEASE=true ;;
+            *) PRERELEASE=false ;;
+          esac
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --prerelease="$PRERELEASE"
