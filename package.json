@@ -28,7 +28,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=14.18.0"
   },
   "scripts": {
     "build:dict": "node scripts/build-dict.mjs",

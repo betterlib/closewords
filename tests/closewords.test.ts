@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { closeWords } from '../src/index';
+import { closewords } from '../src/index';
 import type { Candidate } from '../src/index';
 
 const scoreOf = async (word: string | Candidate, candidate: string | Candidate) => {
-  const [result] = await closeWords(word, [candidate], { scores: true });
+  const [result] = await closewords(word, [candidate], { scores: true });
   return result.score;
 };
 
@@ -23,6 +23,9 @@ describe('スコア', () => {
     ['東京', 'とーきょー'],
     ['東京', 'とう京'],
     ['橋', '箸'],
+    ['明日', 'あす'],
+    ['明日', 'あした'],
+    ['いちば', '市場'],
     ['すし', 'sushi'],
     ['引っ越し', '引越し'],
   ])('読みだけが同じなら 0.95: %s / %s', async (word, candidate) => {
@@ -41,7 +44,7 @@ describe('スコア', () => {
   });
 
   it('読みも表記も違う語は、近い順に並ぶ', async () => {
-    const results = await closeWords('東京', ['大阪', '東京', '京東', '東京都', 'とうきょう'], { scores: true });
+    const results = await closewords('東京', ['大阪', '東京', '京東', '東京都', 'とうきょう'], { scores: true });
     expect(results.map(({ word }) => word)).toEqual(['東京', 'とうきょう', '東京都', '京東', '大阪']);
   });
 
@@ -50,7 +53,7 @@ describe('スコア', () => {
     ['cat', ['cut', 'dog', 'cat'], 'cat'],
     ['color', ['floor', 'colon', 'colour'], 'colour'],
   ])('似た語が最も近い語と同点にならない (#25): %s', async (word, candidates, closest) => {
-    expect(await closeWords(word, candidates)).toEqual([closest]);
+    expect(await closewords(word, candidates)).toEqual([closest]);
   });
 
   it('1文字違いを満点にしない', async () => {
@@ -81,33 +84,33 @@ describe('pronounce', () => {
 
 describe('結果の形', () => {
   it('既定では、最も近い単語を渡されたままの表記で返す', async () => {
-    expect(await closeWords('カタカナ', ['ひらがな', 'ｶﾀｶﾅ'])).toEqual(['ｶﾀｶﾅ']);
+    expect(await closewords('カタカナ', ['ひらがな', 'ｶﾀｶﾅ'])).toEqual(['ｶﾀｶﾅ']);
   });
 
   it('同点はすべて、渡された順に返す', async () => {
-    expect(await closeWords('はし', ['箸', '山', '橋'])).toEqual(['箸', '橋']);
+    expect(await closewords('はし', ['箸', '山', '橋'])).toEqual(['箸', '橋']);
   });
 
   it('候補がなければ空配列を返す', async () => {
-    expect(await closeWords('東京', [])).toEqual([]);
-    expect(await closeWords('東京', [], { scores: true })).toEqual([]);
+    expect(await closewords('東京', [])).toEqual([]);
+    expect(await closewords('東京', [], { scores: true })).toEqual([]);
   });
 
   it('threshold ちょうどは残し、届かない候補を除く', async () => {
     const candidates = ['とうきょう', '大阪'];
-    expect(await closeWords('東京', candidates, { threshold: 0.95, scores: true })).toEqual([
+    expect(await closewords('東京', candidates, { threshold: 0.95, scores: true })).toEqual([
       { word: 'とうきょう', score: 0.95 },
     ]);
-    expect(await closeWords('東京', candidates, { threshold: 0.96 })).toEqual([]);
+    expect(await closewords('東京', candidates, { threshold: 0.96 })).toEqual([]);
   });
 
   it('limit で件数を絞る', async () => {
-    expect(await closeWords('はし', ['山', '箸', '橋'], { limit: 1 })).toEqual(['箸']);
-    expect(await closeWords('はし', ['山', '箸', '橋'], { limit: 2, scores: true })).toHaveLength(2);
+    expect(await closewords('はし', ['山', '箸', '橋'], { limit: 1 })).toEqual(['箸']);
+    expect(await closewords('はし', ['山', '箸', '橋'], { limit: 2, scores: true })).toHaveLength(2);
   });
 
   it('並行に呼んでも、それぞれの結果を返す', async () => {
-    const results = await Promise.all([closeWords('東京', ['とうきょう', '大阪']), closeWords('大阪', ['東京', 'おおさか'])]);
+    const results = await Promise.all([closewords('東京', ['とうきょう', '大阪']), closewords('大阪', ['東京', 'おおさか'])]);
     expect(results).toEqual([['とうきょう'], ['おおさか']]);
   });
 });
@@ -129,7 +132,7 @@ describe('不正な引数', () => {
     ['limit が 0', ['a', ['b'], { limit: 0 }], 'options.limit'],
     ['limit が小数', ['a', ['b'], { limit: 1.5 }], 'options.limit'],
   ])('%s なら TypeError', async (_name, args, message) => {
-    const call = Reflect.apply(closeWords, undefined, args);
+    const call = Reflect.apply(closewords, undefined, args);
     await expect(call).rejects.toThrow(TypeError);
     await expect(call).rejects.toThrow(message);
   });

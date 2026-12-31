@@ -22,11 +22,25 @@ describe('readKanji', () => {
     ['人名', '渡邉', 'ワタナベ'],
     ['作品名', '鬼滅の刃', 'キメツノヤイバ'],
     ['新語', '令和', 'レイワ'],
-  ])('%sを読む: %s', async (_kind, text, reading) => {
-    expect(await read(text)).toBe(reading);
+  ])('%sの最もありそうな読みを先頭に返す: %s', async (_kind, text, reading) => {
+    expect((await read(text))[0]).toBe(reading);
+  });
+
+  it.each([
+    ['明日', ['アス', 'アシタ']],
+    ['日本', ['ニホン', 'ニッポン']],
+    ['市場', ['シジョウ', 'イチバ']],
+    ['山崎', ['ヤマザキ', 'ヤマサキ']],
+    ['日本市場', ['ニホンシジョウ', 'ニッポンシジョウ']],
+  ])('ありそうな読みが複数あれば、どれも返す: %s', async (text, readings) => {
+    expect(await read(text)).toEqual(expect.arrayContaining(readings));
+  });
+
+  it('めったに使わない読みは返さない', async () => {
+    expect(await read('大人')).toEqual(['オトナ']);
   });
 
   it('辞書にない文字はそのまま残す', async () => {
-    expect(await read('xyz東京😀𪚥')).toBe('xyzトウキョウ😀𪚥');
+    expect(await read('xyz東京😀𪚥')).toContain('xyzトウキョウ😀𪚥');
   });
 });

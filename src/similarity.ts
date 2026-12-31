@@ -21,10 +21,8 @@ const editDistance = (a: string[], b: string[]) => {
   return previous[b.length];
 };
 
-/** 1 が一致、0 が共通点なし */
-export const similarity = (a: string, b: string) => {
-  if (a === b) return 1;
-  const charsA = Array.from(a);
-  const charsB = Array.from(b);
-  return 1 - editDistance(charsA, charsB) / Math.max(charsA.length, charsB.length);
+/** 1 が一致、0 が共通点なし。同じ文字列を何度も比べるため、文字の配列で受け取る */
+export const similarity = (a: string[], b: string[]) => {
+  const longerLength = Math.max(a.length, b.length);
+  return longerLength === 0 ? 1 : 1 - editDistance(a, b) / longerLength;
 };

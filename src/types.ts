@@ -16,17 +16,17 @@ export interface Candidate {
  * A candidate and its similarity score.
  * 候補とその類似度
  */
-export interface CloseWordsResult {
+export interface ClosewordsResult {
   /** The candidate word as given. / 渡された候補の単語 */
   word: string;
   /**
-   * Similarity from 0 to 1. See `closeWords` for the scale.
-   * 0〜1 の類似度。基準は `closeWords` を参照
+   * Similarity from 0 to 1. See `closewords` for the scale.
+   * 0〜1 の類似度。基準は `closewords` を参照
    */
   score: number;
 }
 
-export interface CloseWordsOptions {
+export interface ClosewordsOptions {
   /**
    * Return every candidate with its score, in descending order, instead of only the closest words.
    * 最も近い単語だけでなく、全候補をスコア付きで降順に返す

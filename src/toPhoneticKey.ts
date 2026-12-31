@@ -1,7 +1,7 @@
 import { isKana, isRomaji, toHiragana, toRomaji } from 'wanakana';
 
 const kanaToKey = (text: string) =>
-  toRomaji(toHiragana(text, { passRomaji: true }))
+  toRomaji(text)
     .replace(/([aiu])-/g, '$1$1')
     .replace(/o[-o]/g, 'ou')
     .replace(/e[-e]/g, 'ei');

@@ -1,2 +1,2 @@
-export { closeWords } from './closeWords';
-export type { Candidate, CloseWordsOptions, CloseWordsResult } from './types';
+export { closewords } from './closewords';
+export type { Candidate, ClosewordsOptions, ClosewordsResult } from './types';

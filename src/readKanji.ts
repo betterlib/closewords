@@ -9,20 +9,35 @@ const WORD_COST = 6000;
 const UNKNOWN_KANJI_COST = 30000;
 const NON_KANJI_COST = 3000;
 
+// 明日 (アス / アシタ) や市場 (シジョウ / イチバ) の両方が残り、大人 (ウシ) のような珍しい読みが外れる差
+const MAX_COST_DIFFERENCE = 4000;
+const MAX_READINGS = 5;
+
+type CostByReading = Map<string, number>;
+
+const pickLikelyReadings = (costs: CostByReading) => {
+  const sorted = [...costs].sort(([, a], [, b]) => a - b);
+  const [, lowestCost] = sorted[0];
+  return sorted.filter(([, cost]) => cost <= lowestCost + MAX_COST_DIFFERENCE).slice(0, MAX_READINGS);
+};
+
 /**
- * 漢字を含む語を読みに置き換える。
- * コストの合計が最小になる分割を選び、辞書にない文字はそのまま残す。
+ * 漢字を含む語を読みに置き換え、ありそうな順に返す。
+ * 語への分割と語ごとの読みを組み合わせ、コストの合計が小さいものを選ぶ。
+ * 辞書にない文字はそのまま残す。
  */
 export const readKanji = (text: string, dict: ReadingDict) => {
   const chars = Array.from(text);
-  const best: { cost: number; reading: string }[] = [{ cost: 0, reading: '' }];
+  const costsByEnd: CostByReading[] = Array.from({ length: chars.length + 1 }, () => new Map());
+  costsByEnd[0].set('', 0);
 
   chars.forEach((char, start) => {
-    const prefix = best[start];
+    const prefixes = pickLikelyReadings(costsByEnd[start]);
     const offer = (end: number, cost: number, reading: string) => {
-      const total = prefix.cost + cost;
-      if (!best[end] || total < best[end].cost) {
-        best[end] = { cost: total, reading: prefix.reading + reading };
+      for (const [prefix, prefixCost] of prefixes) {
+        const joined = prefix + reading;
+        const total = prefixCost + cost;
+        if (total < (costsByEnd[end].get(joined) ?? Infinity)) costsByEnd[end].set(joined, total);
       }
     };
 
@@ -32,5 +47,5 @@ export const readKanji = (text: string, dict: ReadingDict) => {
     }
   });
 
-  return best[chars.length].reading;
+  return pickLikelyReadings(costsByEnd[chars.length]).map(([reading]) => reading);
 };

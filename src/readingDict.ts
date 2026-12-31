@@ -8,6 +8,7 @@ const NEWLINE = 0x0a;
 
 /**
  * 「表記\t読み\tコスト」の行を UTF-8 のバイト順に並べた TSV を引く。
+ * 読みが複数ある表記は、その数だけ行が続く。
  * Map に展開するとメモリを数倍使うため、Buffer のまま二分探索する。
  */
 export const createReadingDict = (tsv: Buffer) => {
@@ -27,18 +28,21 @@ export const createReadingDict = (tsv: Buffer) => {
     return low;
   };
 
-  /** chars の start 文字目から始まる収録語を、短い順にすべて返す */
+  /** chars の start 文字目から始まる収録語を、短い順に読みごとに返す */
   function* wordsStartingAt(chars: string[], start: number) {
     let searchStart = 0;
     for (let end = start + 1; end <= chars.length; end++) {
       const key = Buffer.from(chars.slice(start, end).join(''));
       const line = findFirstLineFrom(key, searchStart);
-      const keyEnd = line + key.length;
-      if (!tsv.subarray(line, keyEnd).equals(key)) return;
+      if (!tsv.subarray(line, line + key.length).equals(key)) return;
 
-      if (tsv[keyEnd] === TAB) {
-        const [reading, cost] = tsv.toString('utf8', keyEnd + 1, tsv.indexOf(NEWLINE, keyEnd)).split('\t');
+      const isEntry = (lineStart: number) =>
+        tsv[lineStart + key.length] === TAB && tsv.subarray(lineStart, lineStart + key.length).equals(key);
+      for (let entry = line; isEntry(entry); ) {
+        const entryEnd = tsv.indexOf(NEWLINE, entry);
+        const [reading, cost] = tsv.toString('utf8', entry + key.length + 1, entryEnd).split('\t');
         yield { end, reading, cost: Number(cost) };
+        entry = entryEnd + 1;
       }
       searchStart = line;
     }

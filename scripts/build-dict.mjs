@@ -14,7 +14,7 @@ const LEXICON_SHA256 = {
   notcore_lex: 'b9e980a75a7d6500782bddd5ed661c389ed9ac165c582fb16d1b0bafcae0d53b',
 };
 // 収録基準や行の形式を変えたら上げる。生成済みの辞書を作り直す目印になる
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 
 const MAX_SURFACE_LENGTH = 64;
 const HAS_KANJI = /[\p{Script=Han}々]/u;
@@ -44,8 +44,8 @@ function* linesOf(buffer) {
   }
 }
 
-const collectReadings = (lexicons) => {
-  const readings = new Map();
+const collectCosts = (lexicons) => {
+  const costs = new Map();
   for (const lexicon of lexicons) {
     for (const line of linesOf(lexicon)) {
       // カンマを含む表記は引用符で囲まれて列がずれるが、読みの検査で除外される
@@ -60,22 +60,22 @@ const collectReadings = (lexicons) => {
       if (!HAS_KANJI.test(surface) || surface.length > MAX_SURFACE_LENGTH) continue;
 
       const cost = Math.max(0, Number(rawCost));
-      const known = readings.get(surface);
-      if (!known || cost < known.cost) readings.set(surface, { reading, cost });
+      const entry = `${surface}\t${reading}`;
+      if (cost < (costs.get(entry) ?? Infinity)) costs.set(entry, cost);
     }
   }
-  return readings;
+  return costs;
 };
 
 if (existsSync(readingsFile) && existsSync(versionFile) && readFileSync(versionFile, 'utf8') === version) {
   console.log(`dict is up to date: ${version.trim()}`);
 } else {
-  const readings = collectReadings(await Promise.all(Object.entries(LEXICON_SHA256).map(downloadLexicon)));
-  const lines = [...readings]
-    .map(([surface, { reading, cost }]) => Buffer.from(`${surface}\t${reading}\t${cost}\n`))
+  const costs = collectCosts(await Promise.all(Object.entries(LEXICON_SHA256).map(downloadLexicon)));
+  const lines = [...costs]
+    .map(([entry, cost]) => Buffer.from(`${entry}\t${cost}\n`))
     .sort(Buffer.compare);
   mkdirSync(dictDir, { recursive: true });
   writeFileSync(readingsFile, gzipSync(Buffer.concat(lines), { level: 9 }));
   writeFileSync(versionFile, version);
-  console.log(`wrote ${fileURLToPath(readingsFile)}: ${readings.size} entries`);
+  console.log(`wrote ${fileURLToPath(readingsFile)}: ${costs.size} readings`);
 }

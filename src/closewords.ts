@@ -3,7 +3,7 @@ import { loadReadingDict } from './readingDict';
 import { hasKanji, readKanji } from './readKanji';
 import { similarity } from './similarity';
 import { toPhoneticKey } from './toPhoneticKey';
-import type { Candidate, CloseWordsOptions, CloseWordsResult } from './types';
+import type { Candidate, ClosewordsOptions, ClosewordsResult } from './types';
 
 /** 読みだけが同じ語を、表記まで同じ語より下に置くための係数 */
 const READING_WEIGHT = 0.95;
@@ -30,7 +30,7 @@ const parseOptions = (options: unknown) => {
   if (typeof options !== 'object' || options === null) {
     throw new TypeError('options must be an object. The boolean `raw` argument was replaced by `{ scores: true }`.');
   }
-  const { scores = false, threshold = 0, limit = Infinity } = options as CloseWordsOptions;
+  const { scores = false, threshold = 0, limit = Infinity } = options as ClosewordsOptions;
   if (typeof scores !== 'boolean') throw new TypeError('options.scores must be a boolean.');
   if (typeof threshold !== 'number' || !(threshold >= 0 && threshold <= 1)) {
     throw new TypeError('options.threshold must be a number from 0 to 1.');
@@ -41,11 +41,14 @@ const parseOptions = (options: unknown) => {
   return { scores, threshold, limit };
 };
 
-const createPhoneticKeyReader = async (words: ParsedWord[]) => {
+const createPhoneticKeysReader = async (words: ParsedWord[]) => {
   const needsDict = words.some(({ surface, pronounce }) => pronounce === undefined && hasKanji(surface));
   const dict = needsDict ? await loadReadingDict() : undefined;
-  return ({ surface, pronounce }: ParsedWord) =>
-    toPhoneticKey(pronounce ?? (dict && hasKanji(surface) ? readKanji(surface, dict) : surface));
+  return ({ surface, pronounce }: ParsedWord) => {
+    const usesDict = dict && pronounce === undefined && hasKanji(surface);
+    const readings = usesDict ? readKanji(surface, dict) : [pronounce ?? surface];
+    return readings.map((reading) => Array.from(toPhoneticKey(reading)));
+  };
 };
 
 /**
@@ -57,11 +60,13 @@ const createPhoneticKeyReader = async (words: ParsedWord[]) => {
  *
  * The score is `max(spelling, pronunciation * 0.95)`, where each similarity is `1 - edit distance / length of the longer text`.
  * Width and letter case are ignored.
+ * If a word has several likely readings, the closest pair is used.
  * So 1 means the same spelling and 0.95 means the same pronunciation.
  * When both words have the same spelling and an explicit `pronounce`, only the pronunciations are compared.
  *
  * スコアは `max(表記の類似度, 読みの類似度 * 0.95)` で、類似度はどちらも `1 - 編集距離 / 長いほうの文字数` です。
  * 全角と半角、大文字と小文字は区別しません。
+ * ありそうな読みが複数ある単語では、最も近い組み合わせを使います。
  * 1 は表記が同じ、0.95 は読みが同じことを表します。
  * 表記が同じで、両方に `pronounce` があるときは読みだけを比べます。
  *
@@ -73,48 +78,51 @@ const createPhoneticKeyReader = async (words: ParsedWord[]) => {
  * @throws {TypeError} If an argument is invalid. / 引数が不正なとき
  *
  * @example
- * await closeWords('東京', ['大阪', 'とうきょう']);
+ * await closewords('東京', ['大阪', 'とうきょう']);
  * // => ['とうきょう']
  *
- * await closeWords('東京', ['大阪', 'とうきょう'], { scores: true, threshold: 0.6 });
+ * await closewords('東京', ['大阪', 'とうきょう'], { scores: true, threshold: 0.6 });
  * // => [{ word: 'とうきょう', score: 0.95 }]
  */
-export async function closeWords(
+export async function closewords(
   word: string | Candidate,
   candidates: readonly (string | Candidate)[],
-  options?: CloseWordsOptions & { scores?: false }
+  options?: ClosewordsOptions & { scores?: false }
 ): Promise<string[]>;
-export async function closeWords(
+export async function closewords(
   word: string | Candidate,
   candidates: readonly (string | Candidate)[],
-  options: CloseWordsOptions & { scores: true }
-): Promise<CloseWordsResult[]>;
-export async function closeWords(
+  options: ClosewordsOptions & { scores: true }
+): Promise<ClosewordsResult[]>;
+export async function closewords(
   word: string | Candidate,
   candidates: readonly (string | Candidate)[],
-  options?: CloseWordsOptions
-): Promise<string[] | CloseWordsResult[]>;
-export async function closeWords(
+  options?: ClosewordsOptions
+): Promise<string[] | ClosewordsResult[]>;
+export async function closewords(
   word: string | Candidate,
   candidates: readonly (string | Candidate)[],
-  options: CloseWordsOptions = {}
-): Promise<string[] | CloseWordsResult[]> {
+  options: ClosewordsOptions = {}
+): Promise<string[] | ClosewordsResult[]> {
   const target = parseWord(word, 'word');
   if (!Array.isArray(candidates)) throw new TypeError('candidates must be an array.');
   const parsedCandidates = candidates.map((candidate, index) => parseWord(candidate, `candidates[${index}]`));
   const { scores, threshold, limit } = parseOptions(options);
 
-  const phoneticKeyOf = await createPhoneticKeyReader([target, ...parsedCandidates]);
-  const targetKey = phoneticKeyOf(target);
+  const phoneticKeysOf = await createPhoneticKeysReader([target, ...parsedCandidates]);
+  const targetKeys = phoneticKeysOf(target);
+  const targetChars = Array.from(target.surface);
 
   const scoreOf = (candidate: ParsedWord) => {
     const hasSameSurface = candidate.surface === target.surface;
     const comparesPronounce = target.pronounce !== undefined && candidate.pronounce !== undefined;
     if (hasSameSurface && !comparesPronounce) return 1;
 
-    const readingSimilarity = similarity(targetKey, phoneticKeyOf(candidate));
+    const readingSimilarity = Math.max(
+      ...phoneticKeysOf(candidate).flatMap((key) => targetKeys.map((targetKey) => similarity(targetKey, key)))
+    );
     if (hasSameSurface) return readingSimilarity === 1 ? 1 : readingSimilarity * READING_WEIGHT;
-    return Math.max(similarity(target.surface, candidate.surface), readingSimilarity * READING_WEIGHT);
+    return Math.max(similarity(targetChars, Array.from(candidate.surface)), readingSimilarity * READING_WEIGHT);
   };
 
   const results = parsedCandidates
