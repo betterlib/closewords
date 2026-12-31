@@ -1,97 +1,131 @@
-name: Publish to npm
+name: release
 
-# Releases the version in package.json. Merge the version bump and its changelog entries into main first, then run this on main.
-# npm trusted publishing is tied to this file name, so renaming the file breaks publishing.
+# The same process as release.yml in the other betterlib packages. This file keeps its name because npm trusted publishing is tied to it.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Bump (patch, minor, major, prerelease) or explicit version
+        type: string
+        required: true
+        default: patch
+      preid:
+        description: Optional prerelease identifier (lowercase letters)
+        type: string
+      dist_tag:
+        description: Optional npm dist-tag override
+        type: string
 
 concurrency:
-  group: publish
+  group: release
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
-  # Runs the code of every devDependency, so it gets no permission to publish. Only the packed tarball is handed over.
+  # Runs the development dependencies, so it gets no secret and no permission to publish.
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      retry: ${{ steps.version.outputs.retry }}
+      dist_tag: ${{ steps.version.outputs.dist_tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       # No caches: an entry written by another workflow run could end up in the published package.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Read the version and check its changelog entries
-        id: version
-        run: |
-          VERSION="$(node -p "require('./package.json').version")"
-          node scripts/changelog-section.mjs CHANGELOG.md "$VERSION"
-          node scripts/changelog-section.mjs CHANGELOG-ja.md "$VERSION"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - run: npm ci
+      - id: version
+        env:
+          VERSION: ${{ inputs.version }}
+          PREID: ${{ inputs.preid }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: npm run release:version
+      - id: prepare
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          RETRY: ${{ steps.version.outputs.retry }}
+        run: bash scripts/release/prepare.sh
+      - if: steps.prepare.outputs.changed_ref == 'true'
+        run: npm ci
+      # The changelogs are written by hand, so stop here if the entries are missing.
+      - env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          node scripts/release/changelog-section.mjs CHANGELOG.md "${TAG#v}"
+          node scripts/release/changelog-section.mjs CHANGELOG-ja.md "${TAG#v}"
       - run: npm run typecheck
       - run: npm run docs:check
+      - run: npm run test:release
+      # Also builds the dictionary and dist/.
       - run: npm test
       - run: npm run test:package
-      - run: npm pack
+      - run: npm pack --ignore-scripts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
-          path: closewords-*.tgz
+          path: '*.tgz'
           if-no-files-found: error
           retention-days: 7
 
+  # Installs no dependencies: whatever runs here could push to main and publish to npm.
   publish:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       id-token: write # npm trusted publishing and provenance
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       # Node.js 24 comes with npm 11, which trusted publishing needs.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package
-      - name: Publish
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          # Prereleases such as 4.1.0-beta.0 go to the "beta" tag instead of "latest".
-          case "$VERSION" in
-            *-*) TAG="${VERSION#*-}"; TAG="${TAG%%.*}" ;;
-            *) TAG=latest ;;
-          esac
-          npm publish "./closewords-$VERSION.tgz" --provenance --access public --tag "$TAG"
-
-  # Separate from publish, so that a failure here can be re-run without publishing again.
-  github-release:
-    needs: [build, publish]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # create the tag and the release
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          path: ${{ runner.temp }}/package
+      - env:
+          TAG: ${{ needs.build.outputs.tag }}
+          RETRY: ${{ needs.build.outputs.retry }}
+        run: bash scripts/release/prepare.sh
+      # The release commit, the tag and the GitHub Release are made by the betterlib GitHub App.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
         with:
-          persist-credentials: false
-      - name: Create the tag and the GitHub Release
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - if: needs.build.outputs.retry == 'false'
         env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          node scripts/changelog-section.mjs CHANGELOG.md "$VERSION" > "$RUNNER_TEMP/notes.md"
-          case "$VERSION" in
-            *-*) PRERELEASE=true ;;
-            *) PRERELEASE=false ;;
-          esac
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --prerelease="$PRERELEASE"
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: bash scripts/release/push.sh
+      - env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+          DIST_TAG: ${{ needs.build.outputs.dist_tag }}
+          PACKAGE_DIRECTORY: ${{ runner.temp }}/package
+        run: bash scripts/release/publish.sh
+      - env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+        run: bash scripts/release/verify.sh
+      - env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: bash scripts/release/create-release.sh

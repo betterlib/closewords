@@ -40,6 +40,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run docs:check
+      - run: npm run test:release
       # Also builds the dictionary and dist/.
       - run: npm test
       - run: npm run test:package
